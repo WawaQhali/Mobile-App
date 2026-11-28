@@ -86,7 +86,12 @@ class _ValidacionScreenState extends State<ValidacionScreen> {
               const SizedBox(height: 18),
               Tarjeta(
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-                child: ListaConDivisores(children: [for (final c in checks) _FilaCheck(c)]),
+                // La fila del rostro no se muestra: la detección sigue corriendo y una foto
+                // con rostro no se dona (conRostro), solo se oculta la etiqueta.
+                child: ListaConDivisores(children: [
+                  for (final c in checks)
+                    if (c.id != 'rostro') _FilaCheck(c),
+                ]),
               ),
               if (ok && conRostro) ...[
                 const SizedBox(height: 12),
