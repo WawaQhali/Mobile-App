@@ -8,7 +8,8 @@ import '../widgets/shared.dart';
 
 /// 07 · Cuestionario, paso 2 (US04, US05): `assets/preguntas.json` v1, una por pantalla.
 /// Primero las 8 de riesgo (antes del modelo): un «Sí» va directo a emergencia.
-/// Luego las 6 normales, que deciden la severidad entre leve y moderada.
+/// Luego las 6 normales, que deciden la severidad entre leve y moderada. Si la posible
+/// causa es «Un medicamento», se pide cuál fue antes de seguir (D44).
 /// En pantalla NO se distingue el tipo (sin «Signo de alarma» ni «Síntomas», y el «Sí»
 /// se ve igual en todas): leerlo puede asustar al papá o la mamá. El tipo solo se usa
 /// por dentro, para mandar a emergencia y calcular la severidad.
@@ -24,7 +25,17 @@ class _CuestionarioScreenState extends State<CuestionarioScreen> {
   final _preguntas = Cuestionario.instancia.preguntasEnPantalla;
   int _i = 0;
 
+  /// D44: después de elegir «Un medicamento» se pide cuál fue, antes de la siguiente pregunta.
+  bool _pidiendoMedicamento = false;
+  final _medicamento = TextEditingController();
+
   Episodio get _episodio => AppState.instance.episodio;
+
+  @override
+  void dispose() {
+    _medicamento.dispose();
+    super.dispose();
+  }
 
   void _responder(Pregunta pregunta, Object valor) {
     final id = pregunta.id;
@@ -40,6 +51,25 @@ class _CuestionarioScreenState extends State<CuestionarioScreen> {
       _episodio.respuestas[id] = valor;
     }
 
+    if (Cuestionario.pideMedicamento(id, valor)) {
+      _medicamento.text = _episodio.medicamento ?? '';
+      setState(() => _pidiendoMedicamento = true);
+      return;
+    }
+    if (id == Cuestionario.idDesencadenante) _episodio.medicamento = null; // cambió de causa
+    _siguiente();
+  }
+
+  /// D44: guarda el nombre escrito (o null con «No recuerdo el nombre») y sigue.
+  void _guardarMedicamento(String? nombre) {
+    final limpio = nombre?.trim() ?? '';
+    _episodio.medicamento = limpio.isEmpty ? null : limpio;
+    FocusScope.of(context).unfocus();
+    setState(() => _pidiendoMedicamento = false);
+    _siguiente();
+  }
+
+  void _siguiente() {
     if (_i < _preguntas.length - 1) {
       setState(() => _i++);
     } else {
@@ -48,7 +78,10 @@ class _CuestionarioScreenState extends State<CuestionarioScreen> {
   }
 
   void _atras() {
-    if (_i > 0) {
+    if (_pidiendoMedicamento) {
+      FocusScope.of(context).unfocus();
+      setState(() => _pidiendoMedicamento = false); // vuelve a «¿Notaste algo que pudo causarlas?»
+    } else if (_i > 0) {
       setState(() => _i--);
     } else {
       Navigator.pop(context);
@@ -62,7 +95,7 @@ class _CuestionarioScreenState extends State<CuestionarioScreen> {
         pregunta.id == Cuestionario.preguntaRonchas.id ? _episodio.veRonchas : _episodio.respuestas[pregunta.id];
 
     return PopScope(
-      canPop: _i == 0,
+      canPop: _i == 0 && !_pidiendoMedicamento,
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) _atras();
       },
@@ -85,28 +118,85 @@ class _CuestionarioScreenState extends State<CuestionarioScreen> {
               ),
             ),
             const SizedBox(height: 30),
-            AnimatedSwitcher(
-              duration: const Duration(milliseconds: 220),
-              child: Text(
-                pregunta.texto,
-                key: ValueKey(_i),
-                style: AppText.titulo(pregunta.texto.length > 55 ? 23 : 27),
-              ),
-            ),
-            const Spacer(),
-            const SizedBox(height: 24),
-            for (final (label, valor) in pregunta.botones) ...[
-              _BotonOpcion(
-                label: label,
-                elegida: elegida == valor,
-                onTap: () => _responder(pregunta, valor),
-              ),
-              const SizedBox(height: 12),
-            ],
+            if (_pidiendoMedicamento)
+              ..._campoMedicamento()
+            else
+              ..._opciones(pregunta, elegida),
           ],
         ),
       ),
     );
+  }
+
+  List<Widget> _campoMedicamento() {
+    final bordeBase = OutlineInputBorder(
+      borderRadius: BorderRadius.circular(16),
+      borderSide: const BorderSide(color: AppColors.borde, width: 1.5),
+    );
+    return [
+      Text('¿Qué medicamento le diste?', style: AppText.titulo(27)),
+      const SizedBox(height: 10),
+      Text(
+        'Escribe el nombre como aparece en la caja o en la receta. Se lo mostraremos al médico en el resumen.',
+        style: AppText.cuerpo(14, color: AppColors.textoSuave, height: 1.5),
+      ),
+      const SizedBox(height: 18),
+      TextField(
+        controller: _medicamento,
+        autofocus: true,
+        maxLength: Cuestionario.maxCaracteresMedicamento,
+        textCapitalization: TextCapitalization.sentences,
+        textInputAction: TextInputAction.done,
+        style: AppText.cuerpo(16, weight: FontWeight.w600),
+        onSubmitted: (texto) {
+          if (texto.trim().isNotEmpty) _guardarMedicamento(texto);
+        },
+        decoration: InputDecoration(
+          hintText: 'Por ejemplo: amoxicilina',
+          hintStyle: AppText.cuerpo(16, color: AppColors.textoSuave),
+          filled: true,
+          fillColor: AppColors.superficie,
+          contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 18),
+          enabledBorder: bordeBase,
+          border: bordeBase,
+          focusedBorder: bordeBase.copyWith(borderSide: const BorderSide(color: AppColors.caramelo, width: 2)),
+        ),
+      ),
+      const Spacer(),
+      const SizedBox(height: 24),
+      ValueListenableBuilder(
+        valueListenable: _medicamento,
+        builder: (context, valor, _) => BotonPrincipal(
+          label: 'Continuar',
+          onPressed: valor.text.trim().isEmpty ? null : () => _guardarMedicamento(valor.text),
+        ),
+      ),
+      const SizedBox(height: 10),
+      BotonSecundario(label: 'No recuerdo el nombre', onPressed: () => _guardarMedicamento(null)),
+    ];
+  }
+
+  List<Widget> _opciones(Pregunta pregunta, Object? elegida) {
+    return [
+      AnimatedSwitcher(
+        duration: const Duration(milliseconds: 220),
+        child: Text(
+          pregunta.texto,
+          key: ValueKey(_i),
+          style: AppText.titulo(pregunta.texto.length > 55 ? 23 : 27),
+        ),
+      ),
+      const Spacer(),
+      const SizedBox(height: 24),
+      for (final (label, valor) in pregunta.botones) ...[
+        _BotonOpcion(
+          label: label,
+          elegida: elegida == valor,
+          onTap: () => _responder(pregunta, valor),
+        ),
+        const SizedBox(height: 12),
+      ],
+    ];
   }
 }
 

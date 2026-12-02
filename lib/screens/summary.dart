@@ -10,8 +10,8 @@ import '../widgets/shared.dart';
 import 'result.dart';
 
 /// 11 · Resumen para el médico (US10): la última evaluación guardada en el celular
-/// (foto, edad y sexo de la wawa, resultado, severidad, respuestas y recomendaciones
-/// con sus fuentes), para enseñarla en la consulta o en emergencia. Se reemplaza en
+/// (foto, edad y sexo de la wawa, resultado, severidad, respuestas —con el medicamento,
+/// si fue la posible causa— y recomendaciones con sus fuentes), para enseñarla en la consulta o en emergencia. Se reemplaza en
 /// cada evaluación. Las respuestas van en una sola lista, sin separar «signos de
 /// alarma» de «síntomas» (como en el cuestionario).
 class ResumenScreen extends StatelessWidget {
@@ -32,9 +32,17 @@ class ResumenScreen extends StatelessWidget {
   /// Preguntas respondidas, en el orden del cuestionario.
   static List<(Pregunta, String)> _respondidas(Episodio e) => [
     for (final p in Cuestionario.instancia.preguntas)
-      if (e.respuestas[p.id] != null) (p, p.textoRespuesta(e.respuestas[p.id]!)),
+      if (e.respuestas[p.id] != null) (p, respuestaConDetalle(e, p)),
     if (e.veRonchas != null) (Cuestionario.preguntaRonchas, Cuestionario.preguntaRonchas.textoRespuesta(e.veRonchas!)),
   ];
+
+  /// La respuesta en palabras. D44: si la causa fue un medicamento, agrega cuál
+  /// («Un medicamento: Amoxicilina»).
+  static String respuestaConDetalle(Episodio e, Pregunta p) {
+    final texto = p.textoRespuesta(e.respuestas[p.id]!);
+    final conNombre = Cuestionario.pideMedicamento(p.id, e.respuestas[p.id]!) && e.medicamento != null;
+    return conNombre ? '$texto: ${e.medicamento}' : texto;
+  }
 
   /// «Niña · 2 años». null si la evaluación es de antes de que se pidieran.
   static String? datosNino(Episodio e) {

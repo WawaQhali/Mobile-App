@@ -173,6 +173,20 @@ class DonacionService {
     }
   }
 
+  /// Lo que acompaña a la foto cifrada. La médica lo ve en la web y el reentrenamiento lo usa.
+  static Map<String, Object> etiquetaPreliminar(Episodio e) => {
+    // Lo que dijo el modelo (sin la corrección por «no veo ronchas», D42): así la médica
+    // ve el error del modelo y la foto sirve para reentrenarlo.
+    'clase': e.resultado!.claseModelo ?? e.resultado!.clase,
+    'confianza': e.resultado!.confianza,
+    'respuestas': e.respuestas,
+    'version_modelo': Clasificador.instancia.versionModelo,
+    'version_cuestionario': Cuestionario.instancia.version,
+    if (e.edadAnios != null) 'edad_anios': e.edadAnios!,
+    if (e.sexo != null) 'sexo': e.sexo!,
+    if (e.medicamento != null) 'medicamento': e.medicamento!, // D44
+  };
+
   static Future<void> donarSiCorresponde(Episodio e) async {
     if (!corresponde(e)) return;
     final estado = AppState.instance;
@@ -184,17 +198,7 @@ class DonacionService {
         installationId: estado.installationId,
         contenido: {
           'imagen_jpeg': base64.encode(e.foto!),
-          'etiqueta_preliminar': {
-            // Lo que dijo el modelo (sin la corrección por «no veo ronchas», D42): así la médica
-            // ve el error del modelo y la foto sirve para reentrenarlo.
-            'clase': e.resultado!.claseModelo ?? e.resultado!.clase,
-            'confianza': e.resultado!.confianza,
-            'respuestas': e.respuestas,
-            'version_modelo': Clasificador.instancia.versionModelo,
-            'version_cuestionario': Cuestionario.instancia.version,
-            if (e.edadAnios != null) 'edad_anios': e.edadAnios,
-            if (e.sexo != null) 'sexo': e.sexo,
-          },
+          'etiqueta_preliminar': etiquetaPreliminar(e),
         },
       );
       id = await cola.agregar(paquete);

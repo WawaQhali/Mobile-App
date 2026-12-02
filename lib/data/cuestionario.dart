@@ -85,6 +85,16 @@ class Cuestionario {
     opciones: [Opcion('si', 'Sí'), Opcion('no', 'No'), Opcion('no_se', 'No estoy seguro')],
   );
 
+  /// D44: si en «¿Notaste algo que pudo causarlas?» eligen «Un medicamento», la app pide
+  /// cuál fue. El nombre NO va en `respuestas` (no es parte del cuestionario v1): sale en el
+  /// resumen para el médico y en la etiqueta de la donación.
+  static const idDesencadenante = 'desencadenante';
+  static const opcionMedicamento = 'medicamento';
+  static const maxCaracteresMedicamento = 100;
+
+  static bool pideMedicamento(String idPregunta, Object valor) =>
+      idPregunta == idDesencadenante && valor == opcionMedicamento;
+
   /// Lo que ve el papá o la mamá en pantalla: las del cuestionario v1 y, al final, la de ronchas.
   List<Pregunta> get preguntasEnPantalla => [...preguntas, preguntaRonchas];
 

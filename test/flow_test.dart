@@ -13,6 +13,7 @@ import 'package:wawa_qhali/data/db.dart';
 import 'package:wawa_qhali/screens/child_data.dart';
 import 'package:wawa_qhali/services/api_client.dart';
 import 'package:wawa_qhali/services/classifier_service.dart';
+import 'package:wawa_qhali/services/donation_service.dart';
 import 'package:wawa_qhali/services/image_processing.dart';
 import 'package:wawa_qhali/services/local_storage.dart';
 import 'package:wawa_qhali/services/permissions_service.dart';
@@ -313,6 +314,68 @@ void main() {
     expect(claseFinal('compatible', 'no_se'), 'compatible');
     expect(claseFinal('no_compatible', 'si'), 'no_compatible');
     expect(claseFinal('indeterminado', null), 'indeterminado');
+  });
+
+  /// Hasta «¿Notaste algo que pudo causarlas?» sin alarma, y elige «Un medicamento».
+  Future<void> hastaMedicamento(WidgetTester tester) async {
+    await tester.binding.setSurfaceSize(const Size(390, 844));
+    await hastaCuestionario(tester);
+    for (var i = 0; i < 8; i++) {
+      await tocar(tester, find.text('No'));
+    }
+    for (final r in ['Sí', 'Sí', 'Menos de un día', 'En una sola parte del cuerpo', 'Un medicamento']) {
+      await tocar(tester, find.text(r));
+    }
+    expect(find.text('¿Qué medicamento le diste?'), findsOneWidget);
+    expect(find.text('Pregunta 13 de 15'), findsOneWidget); // es parte de la misma pregunta
+  }
+
+  testWidgets('D44: si la causa fue un medicamento, pide cuál y sale en el resumen', (tester) async {
+    await hastaMedicamento(tester);
+    final continuar = tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Continuar'));
+    expect(continuar.onPressed, isNull, reason: 'sin nombre se usa «No recuerdo el nombre»');
+
+    await tester.enterText(find.byType(TextField), '  Amoxicilina ');
+    await tester.pump();
+    await tocar(tester, find.text('Continuar'));
+    expect(find.text('¿Tu hijo es muy alérgico o ha tenido antes una reacción fuerte?'), findsOneWidget);
+    for (final r in ['No', 'Sí']) {
+      await tocar(tester, find.text(r));
+    }
+    await esperar(tester, 3000);
+
+    // Al LLM no le llega el nombre (no debe hablar de medicamentos): solo la opción v1.
+    final enviado = backend.cuerpo('/v1/orientacion');
+    expect(enviado['respuestas']['desencadenante'], 'medicamento');
+    expect(jsonEncode(enviado), isNot(contains('Amoxicilina')));
+
+    await tocar(tester, find.text('Ver resultado'));
+    await tocar(tester, find.text('Resumen para el médico'));
+    expect(find.text('¿Notaste algo que pudo causarlas?'), findsOneWidget);
+    expect(find.text('Un medicamento: Amoxicilina'), findsOneWidget);
+
+    // Se guarda con la evaluación y va en la etiqueta de la donación.
+    await AppState.instance.cargar();
+    final ultimo = AppState.instance.ultimo!;
+    expect(ultimo.medicamento, 'Amoxicilina');
+    expect(DonacionService.etiquetaPreliminar(ultimo)['medicamento'], 'Amoxicilina');
+  });
+
+  testWidgets('D44: «No recuerdo el nombre» sigue sin nombre y «Atrás» vuelve a la pregunta', (tester) async {
+    await hastaMedicamento(tester);
+    await tester.enterText(find.byType(TextField), 'Ibuprofeno');
+    await tocar(tester, find.byTooltip('Volver'));
+    expect(find.text('¿Notaste algo que pudo causarlas?'), findsOneWidget);
+
+    // Cambia de idea: elige otra causa y el nombre escrito no se guarda.
+    await tocar(tester, find.text('Un alimento nuevo'));
+    expect(AppState.instance.episodio.medicamento, isNull);
+    await tocar(tester, find.byTooltip('Volver'));
+    await tocar(tester, find.text('Un medicamento'));
+    await tocar(tester, find.text('No recuerdo el nombre'));
+    expect(find.text('¿Tu hijo es muy alérgico o ha tenido antes una reacción fuerte?'), findsOneWidget);
+    expect(AppState.instance.episodio.medicamento, isNull);
+    expect(AppState.instance.episodio.respuestas['desencadenante'], 'medicamento');
   });
 
   testWidgets('si dona fotos, la foto se cifra y se envía al terminar el análisis', (tester) async {

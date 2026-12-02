@@ -84,6 +84,9 @@ class Episodio {
   /// «¿Ves ronchas o manchas rojas?» (D42): si | no | no_se. No va en `respuestas`
   /// (el backend solo acepta el cuestionario v1); corrige el resultado en el celular.
   String? veRonchas;
+  /// D44: el medicamento que escribió el papá o la mamá si eligió «Un medicamento» como
+  /// posible causa. null si no lo eligió o no recuerda el nombre.
+  String? medicamento;
   String? alarma; // pregunta de riesgo respondida con «Sí» (corta el cuestionario)
   bool conRostro = false; // se ve el rostro del menor: la foto no se dona
   bool get donable => foto != null && !conRostro;
@@ -111,6 +114,7 @@ class Episodio {
         if (resultado!.claseModelo != null) 'clase_modelo': resultado!.claseModelo,
       },
     if (veRonchas != null) 've_ronchas': veRonchas,
+    if (medicamento != null) 'medicamento': medicamento,
     if (orientacion != null) 'orientacion': orientacion!.aJson(),
   };
 
@@ -119,7 +123,8 @@ class Episodio {
       ..alarma = j['alarma'] as String?
       ..edadAnios = j['edad_anios'] as int?
       ..sexo = j['sexo'] as String?
-      ..veRonchas = j['ve_ronchas'] as String?;
+      ..veRonchas = j['ve_ronchas'] as String?
+      ..medicamento = j['medicamento'] as String?;
     e.respuestas.addAll((j['respuestas'] as Map).cast<String, Object>());
     final r = j['resultado'] as Map<String, dynamic>?;
     if (r != null) {
