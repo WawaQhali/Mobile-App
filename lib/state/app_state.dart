@@ -7,6 +7,7 @@ import '../services/donation_service.dart';
 import '../services/image_processing.dart';
 import '../services/local_storage.dart';
 import '../services/permissions_service.dart';
+import '../services/telemetria.dart';
 import '../services/zona_principal.dart';
 
 /// Lo que devuelve el clasificador (el modelo corre en el celular).
@@ -160,6 +161,7 @@ class AppState extends ChangeNotifier {
   bool terminosAceptados = false;
   bool donarFotos = false;
   bool guardarFoto = true;
+  bool diagnostico = true; // US19: reportes de errores y uso anónimo
   final Map<String, bool> permisos = {'camara': false, 'telefono': false, 'ubicacion': false};
 
   /// Guía desplegada en la pestaña Guías (se abre desde el carrusel de Inicio).
@@ -177,6 +179,7 @@ class AppState extends ChangeNotifier {
     terminosAceptados = config['terminos_aceptados'] as bool? ?? false;
     donarFotos = config['donar_fotos'] as bool? ?? false;
     guardarFoto = config['guardar_foto'] as bool? ?? true;
+    diagnostico = config['diagnostico'] as bool? ?? true;
     actual = null;
     ultimo = null;
     final evaluacion = await almacen.leerJson(_evaluacion);
@@ -207,6 +210,7 @@ class AppState extends ChangeNotifier {
     'terminos_aceptados': terminosAceptados,
     'donar_fotos': donarFotos,
     'guardar_foto': guardarFoto,
+    'diagnostico': diagnostico,
   });
 
   Future<void> _guardarUltimo() async {
@@ -251,6 +255,14 @@ class AppState extends ChangeNotifier {
     await _guardarConfig();
     notifyListeners();
     return null;
+  }
+
+  /// US19: el padre puede apagar los reportes de errores y la analítica anónima.
+  void setDiagnostico(bool valor) {
+    diagnostico = valor;
+    Telemetria.activar(valor);
+    _guardarConfig();
+    notifyListeners();
   }
 
   void setGuardarFoto(bool valor) {

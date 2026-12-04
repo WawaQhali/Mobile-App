@@ -4,6 +4,7 @@ import '../data/db.dart';
 import '../services/links.dart';
 import '../services/model_update_service.dart';
 import '../services/permissions_service.dart';
+import '../services/telemetria.dart';
 import '../state/app_state.dart';
 import '../theme/app_theme.dart';
 import '../widgets/shared.dart';
@@ -94,6 +95,16 @@ class AjustesScreen extends StatelessWidget {
               ],
             ),
             _Seccion(
+              titulo: 'DIAGNÓSTICO',
+              children: [
+                _Fila(
+                  titulo: 'Reportes de errores y uso',
+                  subtitulo: 'Anónimos: sin fotos, respuestas, edad, sexo ni ubicación. Nos ayudan a encontrar fallos.',
+                  trailing: Switch(value: state.diagnostico, onChanged: state.setDiagnostico),
+                ),
+              ],
+            ),
+            _Seccion(
               titulo: 'LEGAL',
               children: [
                 _Fila(
@@ -117,7 +128,11 @@ class AjustesScreen extends StatelessWidget {
               titulo: 'ACERCA DE',
               children: [
                 _Fila(titulo: 'Contenido clínico', trailing: _Valor('Actualizado ${app['contenidoClinico']}')),
-                _Fila(titulo: 'Versión de la app', trailing: _Valor(app['version'] as String)),
+                _Fila(
+                  titulo: 'Versión de la app',
+                  trailing: _Valor(app['version'] as String),
+                  onTap: () => _toqueVersion(context),
+                ),
                 _Fila(
                   titulo: 'Versión del modelo',
                   trailing: FutureBuilder<String>(
@@ -132,6 +147,25 @@ class AjustesScreen extends StatelessWidget {
       },
     );
   }
+}
+
+/// Botón oculto de US19: 7 toques seguidos en «Versión de la app» registran un error de
+/// prueba en Crashlytics (prueba de aceptación). No cierra la app.
+int _toquesVersion = 0;
+DateTime _ultimoToque = DateTime(2000);
+
+void _toqueVersion(BuildContext context) {
+  final ahora = DateTime.now();
+  _toquesVersion = ahora.difference(_ultimoToque) < const Duration(seconds: 2) ? _toquesVersion + 1 : 1;
+  _ultimoToque = ahora;
+  if (_toquesVersion < 7) return;
+  _toquesVersion = 0;
+  final enviado = Telemetria.forzarError();
+  ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+    content: Text(enviado
+        ? 'Error de prueba registrado. Cierra y vuelve a abrir la app para que se envíe.'
+        : 'Los reportes están apagados (o es una compilación de depuración).'),
+  ));
 }
 
 class _Seccion extends StatelessWidget {

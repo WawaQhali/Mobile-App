@@ -43,3 +43,6 @@ app.*.map.json
 /android/app/debug
 /android/app/profile
 /android/app/release
+
+# US19: configuración de Firebase (el CI la crea desde el secreto GOOGLE_SERVICES_JSON)
+google-services.json

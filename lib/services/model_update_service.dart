@@ -8,6 +8,7 @@ import '../state/app_state.dart';
 import 'api_client.dart';
 import 'classifier_service.dart';
 import 'local_storage.dart';
+import 'telemetria.dart';
 
 /// Qué pasó al revisar si hay un modelo nuevo.
 enum ResultadoActualizacion { sinModelo, alDia, actualizado, rechazado, sinConexion }
@@ -62,8 +63,10 @@ class ActualizadorModelo {
       final actualizador = ActualizadorModelo(api: ApiCliente.instancia, almacen: AppState.instance.almacen);
       final resultado = await actualizador.revisar(AppState.instance.installationId);
       debugPrint('Modelo: ${resultado.name}');
-    } catch (error) {
+      Telemetria.evento(Evento.modeloRevisado, {'resultado': resultado.name});
+    } catch (error, pila) {
       debugPrint('Modelo: no se pudo revisar ($error)');
+      Telemetria.errorNoFatal(error, pila, 'modelo_revisar');
     }
   }
 
