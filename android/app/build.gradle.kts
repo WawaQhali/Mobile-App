@@ -4,6 +4,13 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+// US19: Firebase solo si está google-services.json (el CI lo crea desde el secreto
+// GOOGLE_SERVICES_JSON; no va en el repo). Sin él, la app compila igual y no envía reportes.
+if (file("google-services.json").exists()) {
+    apply(plugin = "com.google.gms.google-services")
+    apply(plugin = "com.google.firebase.crashlytics")
+}
+
 android {
     namespace = "com.wawaqhali.wawa_qhali"
     // 37: lo exige permission_handler. targetSdk y minSdk no cambian.

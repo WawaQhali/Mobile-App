@@ -2,6 +2,7 @@ import '../data/cuestionario.dart';
 import '../data/db.dart';
 import '../state/app_state.dart';
 import 'api_client.dart';
+import 'telemetria.dart';
 
 /// Severidad y recomendaciones (US07, US08).
 ///
@@ -27,7 +28,10 @@ class RecomendacionService {
   static Future<Orientacion> orientar(Episodio episodio, {ResultadoAnalisis? resultado}) async {
     final sev = severidad(episodio, resultado?.clase);
     final remota = await pedirAlBackend(episodio, sev, resultado);
-    return remota ?? local(sev, clase: resultado?.clase);
+    final orientacion = remota ?? local(sev, clase: resultado?.clase);
+    // US19: solo si vino del backend (rag) o del respaldo (local), sin la severidad.
+    Telemetria.evento(Evento.recomendacionesMostradas, {'origen': orientacion.origen});
+    return orientacion;
   }
 
   /// null si el backend no dio una respuesta válida.

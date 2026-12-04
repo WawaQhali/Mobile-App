@@ -7,6 +7,7 @@ import 'package:image/image.dart' as img;
 import 'package:tflite_flutter/tflite_flutter.dart';
 
 import 'model_update_service.dart';
+import 'telemetria.dart';
 
 class Prediccion {
   const Prediccion(this.clase, this.confianza, {this.salidaValida = true});
@@ -161,10 +162,21 @@ class ClasificadorTflite implements Clasificador {
       final salida = [List<double>.filled(c.clases.length, 0)];
       _interprete!.run(entrada.reshape([1, c.alto, c.ancho, 3]), salida);
       final prediccion = interpretarSalida(salida.first, c);
-      if (!prediccion.salidaValida) debugPrint('Modelo: salida inválida ${salida.first}');
+      // US19: solo la versión y el origen del modelo; nunca la clase ni la confianza.
+      Telemetria.fijarVersionModelo(c.version);
+      if (prediccion.salidaValida) {
+        Telemetria.evento(Evento.clasificacionHecha, {
+          'version_modelo': c.version,
+          'origen_modelo': _delApk ? 'apk' : 'descargado',
+        });
+      } else {
+        debugPrint('Modelo: salida inválida ${salida.first}');
+        Telemetria.evento(Evento.modeloSalidaInvalida, {'version_modelo': c.version});
+      }
       return prediccion;
-    } catch (error) {
+    } catch (error, pila) {
       debugPrint('Modelo: no se pudo ejecutar ($error)');
+      Telemetria.errorNoFatal(error, pila, 'modelo_ejecutar');
       return const Prediccion('indeterminado', 0, salidaValida: false);
     }
   }

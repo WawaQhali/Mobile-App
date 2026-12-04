@@ -14,6 +14,7 @@ import 'screens/permissions.dart';
 import 'screens/result.dart';
 import 'screens/summary.dart';
 import 'screens/photo_validation.dart';
+import 'services/telemetria.dart';
 import 'state/app_state.dart';
 import 'theme/app_theme.dart';
 
@@ -26,6 +27,7 @@ class WawaQhaliApp extends StatelessWidget {
       title: 'Wawa Qhali',
       debugShowCheckedModeBanner: false,
       theme: buildTheme(),
+      navigatorObservers: [Telemetria.observador], // pantalla actual para los reportes (US19)
       // Si ya aceptó los términos en otra sesión, entra directo a Inicio.
       initialRoute: AppState.instance.terminosAceptados ? Rutas.home : Rutas.bienvenida,
       routes: {

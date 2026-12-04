@@ -9,6 +9,7 @@ import '../state/app_state.dart';
 import 'api_client.dart';
 import 'classifier_service.dart';
 import 'local_storage.dart';
+import 'telemetria.dart';
 
 /// Clave pública del servidor (JWK) que devuelve GET /v1/claves/publica.
 class ClavePublicaJwk {
@@ -128,6 +129,7 @@ class ColaDonaciones {
       final quedan = (await ids())..remove(id);
       await _guardarIds(quedan);
     }
+    if (resultado.enviadas.isNotEmpty) Telemetria.evento(Evento.donacionEnviada); // sin contenido (US19)
     return resultado;
   }
 }
